@@ -1,0 +1,10 @@
+node_modules
+dist
+*.db
+*.sqlite
+.env*
+# Kitchen backups hold real shift data. Never commit them.
+culiflow-backup-*.json
+test-results
+playwright-report
+.DS_Store
