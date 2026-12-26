@@ -13,7 +13,7 @@ export interface ParsedLine {
   unknown: string[];
 }
 
-const UNITS = 'gallons?|gal|quarts?|qts?|pints?|pts?|cups?|liters?|l|ml|pounds?|lbs?|oz|kg|g|each|ea|cases?|cs|pans?|trays?|sheets?|bunch(?:es)?|portions?|dozen|dz|bags?|batch(?:es)?|orders?';
+const UNITS = 'gallons?|gal|quarts?|qts?|pints?|pts?|cups?|liters?|l|ml|pounds?|lbs?|oz|kg|g|each|ea|cases?|cs|pans?|trays?|sheets?|bunch(?:es)?|portions?|ptns?|dozen|dz|bags?|batch(?:es)?|orders?';
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**

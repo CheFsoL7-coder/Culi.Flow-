@@ -7,6 +7,8 @@ import { Card, Empty, Page } from '../ui/kit';
 export function More({ profile }: { profile: Profile }) {
   const links: [string, string, string][] = [
     ['/safety', 'Food safety', 'Temperatures and cooling'],
+    ['/checks', 'Checklists', 'All of this shift\'s lists'],
+    ['/prep', 'Prep', 'Today and tomorrow'],
     ['/plates', 'Plate standards', 'Photos and quality checks'],
     ...(profile.addons.includes('cycleMenu') ? [['/menu', 'Cycle menu', 'Weekly menus'] as [string, string, string]] : []),
     ...(profile.addons.includes('testMeals') ? [['/test-meals', 'Test meals', 'Quality from the guest side'] as [string, string, string]] : []),
@@ -14,7 +16,7 @@ export function More({ profile }: { profile: Profile }) {
     ['/history', 'History', 'Every change, including deletions'],
     ['/settings', 'Settings', 'Kitchen, checklists, reports, backup'],
   ];
-  return <Page title="More"><Card>{links.map(([to, name, hint]) => <Link key={to} to={to} className="row"><span className="flex-1"><span className="block font-medium">{name}</span><span className="text-sm text-mute">{hint}</span></span><ChevronRight size={18} className="text-mute" /></Link>)}</Card></Page>;
+  return <Page title="Menu"><Card>{links.map(([to, name, hint]) => <Link key={to} to={to} className="row"><span className="flex-1"><span className="block font-medium">{name}</span><span className="text-sm text-mute">{hint}</span></span><ChevronRight size={18} className="text-mute" /></Link>)}</Card></Page>;
 }
 
 const NAMES: Record<string, string> = { profiles: 'settings', shifts: 'shift', entries: 'log entry', temps: 'temperature', cooling: 'cooling log', prep: 'prep', plates: 'plate', testMeals: 'test meal', events: 'event' };

@@ -51,6 +51,11 @@ export const KINDS: Record<EntryKind, KindDef> = {
     fields: ['item', 'venue', 'station', 'cause', 'action'],
     labels: { item: 'Dish or topic', cause: 'What they said', action: 'What we did' },
   },
+  client: {
+    label: 'Client request', plural: 'client requests', words: ['client', 'host'], opens: true,
+    fields: ['item', 'venue', 'person', 'cause', 'action'],
+    labels: { item: 'What they asked for', person: 'Who asked', cause: 'Details', action: 'What we promised' },
+  },
   win: {
     label: 'Win', plural: 'wins', words: ['win', 'shoutout'], opens: false,
     fields: ['item', 'person', 'station', 'cause'],
@@ -62,6 +67,15 @@ export const KINDS: Record<EntryKind, KindDef> = {
     labels: { item: 'What happened', cause: 'Details', action: 'What was done, and who was told' },
   },
 };
+
+/** The five buttons. Everything loggable sits under one of them. */
+export const GROUPS: { id: string; label: string; hint: string; kinds: EntryKind[] }[] = [
+  { id: 'waste', label: 'Waste', hint: 'Thrown out', kinds: ['waste'] },
+  { id: 'stock', label: 'Stock', hint: "86'd, low, re-prep", kinds: ['out', 'low', 'reprep'] },
+  { id: 'people', label: 'People', hint: 'Coaching, training, wins', kinds: ['coaching', 'training', 'win'] },
+  { id: 'kitchen', label: 'Kitchen', hint: 'Equipment, incidents', kinds: ['equipment', 'incident'] },
+  { id: 'guest', label: 'Guest', hint: 'Feedback, client requests', kinds: ['guest', 'client'] },
+];
 
 export const KIND_ORDER = Object.keys(KINDS) as EntryKind[];
 

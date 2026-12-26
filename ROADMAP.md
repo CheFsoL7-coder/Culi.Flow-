@@ -10,10 +10,11 @@ Use it for 10 shifts. Keep going only if:
 
 ## Next, if it passes
 
-- Weekly rollup: checklist completion, top waste, repeat 86'd items, numbers against target
+- Keep the finished report when a shift closes, so later template edits never change it
+- Upgrade steps for stored data between versions
 - Labor calculator with each kitchen's own rules
 
 ## Not planned
 
-Recipes, inventory, photo scanning of schedules, team accounts, and anything a kitchen's existing
+Station line maps, manager scorecards, recipes, inventory, photo scanning of schedules, team accounts, and anything a kitchen's existing
 systems already do.

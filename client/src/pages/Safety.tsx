@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { CoolingLog, Profile, Shift, TempPoint } from '../types';
 import { showGap, showTime, toDay } from '../lib/dates';
-import { COOL, coolState, safetyCsv, tempOk } from '../lib/safety';
+import { COOL, coolReading, coolState, safetyCsv, tempOk } from '../lib/safety';
 import { download, PREVIEW } from '../lib/share';
 import { useNow, useOpenShift } from '../lib/shift';
-import { newId, save, useRows } from '../lib/store';
+import { newId, save, update, useRows } from '../lib/store';
 import { Card, Confirm, Empty, Page, Text } from '../ui/kit';
 import { NeedShift } from './Log';
 
@@ -37,17 +37,17 @@ function CoolRow({ c, now }: { c: CoolingLog; now: Date }) {
   const [value, setValue] = useState('');
   const s = coolState(c, now);
   const reading = num(value);
-  const target = !c.mid ? COOL.midTemp : COOL.endTemp;
+  const target = s.stage === 'mid' ? COOL.midTemp : COOL.endTemp;
   return (
     <li className="border-t border-line py-3 first:border-t-0 first:pt-0">
       <p className="font-medium">{c.item}</p>
-      <p className="text-sm text-mute">Started {showTime(c.startedAt)}{c.mid && ` · ${c.mid.temp}°F at ${showTime(c.mid.at)}`}{c.end && ` · ${c.end.temp}°F at ${showTime(c.end.at)}`}</p>
+      <p className="text-sm text-mute">Started {showTime(c.startedAt)}{c.interim?.map((r) => ` · ${r.temp}°F at ${showTime(r.at)}`)}{c.mid && ` · ${c.mid.temp}°F at ${showTime(c.mid.at)}`}{c.end && ` · ${c.end.temp}°F at ${showTime(c.end.at)}`}</p>
       {s.stage === 'done' && <p className="text-good">Cooled in time</p>}
       {s.stage === 'discarded' && <p className="text-mute">Discarded {showTime(c.discardedAt!)}</p>}
       {(s.stage === 'mid' || s.stage === 'end') && <form className="mt-2 flex items-center gap-2" onSubmit={async (e) => {
         e.preventDefault();
         if (reading === undefined) return;
-        await save('cooling', { ...c, [s.stage]: { at: new Date().toISOString(), temp: reading } });
+        await update('cooling', c.id, (x) => coolReading(x, reading, new Date()));
         setValue('');
       }}>
         <p className="flex-1 text-sm text-warn">Reach {target}°F by {showTime(s.due!)} ({showGap(s.due!.getTime() - now.getTime())} left)</p>
@@ -78,7 +78,7 @@ export function Safety({ profile }: { profile: Profile }) {
         {!profile.tempPoints.length && <Empty>Add coolers and hot holding units in Settings.</Empty>}
       </Card>}
       <Card title="Cooling">
-        <p className="mb-3 text-sm text-mute">Start when food reaches 135°F. It must reach 70°F within 2 hours, and 41°F within 6 hours in total.</p>
+        <p className="mb-3 text-sm text-mute">Start when food reaches 135°F. It must reach 70°F within 2 hours, and 41°F within 6 hours in total. Check it as often as you like.</p>
         <ul>{shown.map((c) => <CoolRow key={c.id} c={c} now={now} />)}</ul>
         {shift && <form className="mt-3 flex items-end gap-2" onSubmit={async (e) => {
           e.preventDefault();

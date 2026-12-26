@@ -4,26 +4,31 @@ A kitchen shift log that moves with you from job to job. Log what happens once, 
 report from it.
 
 The app is the same everywhere. Each kitchen is a **profile** with its own stations, shifts,
-checklists, numbers and report templates. Starter profiles cover restaurants, contract dining
-(senior living, campus, hospital, corporate) and catering.
+checklists, numbers and report templates.
 
-## What it does
+| Sector | Settings | Runs on |
+|---|---|---|
+| Restaurant | One | Service and covers |
+| Contract dining | Senior living, hospital, school or campus, workplace, athletics | Meal periods for a client |
+| Events | Catering, stadium or venue | One event at a time |
 
-- **Shift log:** waste, 86'd items, low stock, re-prep, equipment, coaching, training, guest feedback, wins and incidents, by tap, one typed line, voice or photo
-- **Checklists** with deadlines and must-do items
-- **Food safety:** holding temperatures that need a corrective action when out of range, and two-stage cooling
-- **Prep** by station, with unfinished work carried forward
-- **Handoff:** closing a shift gathers everything still open for the next one
-- **Plate standards:** a standard photo per dish, and checks against it
-- **Reports:** editable templates filled from the log. Blank sections are flagged and never filled in for you.
-- **Add-ons:** cycle menu, test meals, and events with pack lists
+## Four tabs
+
+- **Now:** the handoff, the checklist due next, follow-ups and what is cooling
+- **Log:** five buttons (waste, stock, people, kitchen, guest), or one typed or spoken line. Any entry can carry a follow-up with who and by when.
+- **Close:** numbers, reports and the handoff. Blank sections are flagged and never filled in for you.
+- **Review:** a week or four weeks, added up from closed shifts. Prep day and event day count as one event.
+
+Food safety, checklists, prep, plate standards, settings and the add-ons (cycle menu, test meals,
+events) are under Menu.
 
 ## Rules for this codebase
 
 1. A feature belongs in the core only if at least two sectors need it. Anything else is an add-on.
 2. No company names, standards, checklists or report wording in the code. A test checks for known names.
 3. No real shift data, staff names or backup files in the repository.
-4. The app never invents data. There is no sample data, and a missing value says "not recorded".
+4. Targets start blank. Each kitchen sets its own, and no benchmark ships without a source.
+5. The app never invents data. There is no sample data, and a missing value says "not recorded".
 
 ## Run it
 

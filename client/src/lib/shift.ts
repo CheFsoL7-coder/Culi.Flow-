@@ -31,11 +31,15 @@ export function likelyShiftType(p: Profile, now: Date): ShiftType {
   return [...p.shiftTypes].sort((a, b) => gap(a) - gap(b))[0];
 }
 
-export function startShift(p: Profile, type: ShiftType, now: Date): Shift {
+export const isLateDay = (p: Profile, day: string) => (p.lateDays ?? [5, 6]).includes(weekdayOf(day));
+
+export function startShift(p: Profile, type: ShiftType, now: Date, event?: { id: string; name: string }): Shift {
+  const late = isLateDay(p, businessDay(now, p.dayStartsAt));
   return {
     id: newId(), profileId: p.id, date: businessDay(now, p.dayStartsAt), shiftTypeId: type.id, shiftName: type.name, lead: p.me,
     openedAt: now.toISOString(), checks: {}, numbers: {}, answers: {},
-    checklists: structuredClone(p.checklists.filter((c) => c.shiftTypeId === type.id)),
+    plannedEnd: (late && type.endLate) || type.end, eventId: event?.id, eventName: event?.name,
+    checklists: structuredClone(p.checklists.filter((c) => c.shiftTypeId === type.id)).map((c) => ({ ...c, due: (late && c.dueLate) || c.due })),
   };
 }
 

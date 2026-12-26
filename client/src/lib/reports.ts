@@ -34,6 +34,7 @@ export function entryLine(e: Entry): string {
     end(`${who}${head}${where ? ` (${where})` : ''}`),
     e.cause && end(`${def.labels.cause ?? 'Details'}: ${e.cause}`),
     e.action && end(`${def.labels.action ?? 'Action'}: ${e.action}`),
+    (e.owner || e.by) && end(`Follow-up: ${[e.owner, e.by && `by ${showDay(e.by)}`].filter(Boolean).join(' ')}${e.resolvedAt ? ', closed' : ''}`),
   ].filter(Boolean).join(' ');
 }
 
@@ -49,7 +50,7 @@ export function openLines(d: ShiftData, now: Date): string[] {
   return [
     ...d.entries.filter((e) => e.open && !e.resolvedAt).map((e) => `${KINDS[e.kind].label}: ${entryLine(e)}`),
     ...cooling.map(({ c, s }) => (s.stage === 'failed' ? `Cooling failed, needs a decision: ${c.item}` : `Still cooling: ${c.item}`)),
-    ...d.shift.checklists.flatMap((c) => c.items.filter((i) => i.critical && !d.shift.checks[i.id]).map((i) => `Must-do not checked: ${i.label} (${c.name})`)),
+    ...d.shift.checklists.flatMap((c) => c.items.filter((i) => (i.critical || i.safety) && !d.shift.checks[i.id]).map((i) => `${i.safety ? 'SAFETY check missed' : 'Must-do not checked'}: ${i.label} (${c.name})`)),
     ...prep.map((p) => `Prep ${p.status === 'doing' ? 'started' : 'to do'}${p.priority ? ', priority' : ''}: ${[p.qty, p.item].filter(Boolean).join(' ')}${p.station ? ` (${p.station})` : ''}`),
   ];
 }

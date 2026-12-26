@@ -6,9 +6,12 @@ import { deleteKitchen, makeBackup, newId, restoreBackup, setActive, update, use
 import { download, PREVIEW } from '../lib/share';
 import { toDay } from '../lib/dates';
 import { Card, Confirm, Field, LazyText, Page } from '../ui/kit';
+import { readItem, writeItem } from '../starters';
 import { NewKitchen } from './Welcome';
 
 const lines = (s: string) => [...new Set(s.split('\n').map((l) => l.trim()).filter(Boolean))];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const lateDays = (p: Profile) => p.lateDays ?? [5, 6];
 type Update = (patch: Partial<Profile>) => void;
 
 const Fold = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -21,12 +24,11 @@ const Box = ({ children }: { children: React.ReactNode }) => <div className="spa
 const patchAt = <T,>(list: T[], i: number, p: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...p } : x));
 const move = <T,>(list: T[], i: number, by: number) => { const out = [...list]; const [x] = out.splice(i, 1); out.splice(i + by, 0, x); return out; };
 
-/** One item per line, with ! for must-dos. Items that keep their wording keep their id. */
+/** One item per line, with ! for must-dos and !! for safety. Items that keep their wording keep their id. */
 function readItems(c: Checklist, text: string): Checklist['items'] {
   return lines(text).map((l) => {
-    const critical = l.startsWith('!');
-    const label = l.replace(/^!\s*/, '');
-    return { id: c.items.find((i) => i.label === label)?.id ?? newId(), label, critical };
+    const item = readItem(l);
+    return { id: c.items.find((i) => i.label === item.label)?.id ?? newId(), ...item };
   }).filter((i) => i.label);
 }
 
@@ -34,14 +36,15 @@ function Checklists({ p, set }: { p: Profile; set: Update }) {
   const edit = (i: number, x: Partial<Checklist>) => set({ checklists: patchAt(p.checklists, i, x) });
   return (
     <Fold title="Checklists">
-      <p className="text-sm text-mute">One item per line. Start a line with ! to make it a must-do. Changes apply from the next shift you start.</p>
+      <p className="text-sm text-mute">One item per line. Start a line with ! for a must-do, or !! for a safety check that flags the close if missed. Changes apply from the next shift you start.</p>
       {p.checklists.map((c, i) => <Box key={c.id}>
         <LazyText label="Name" value={c.name} onSave={(v) => edit(i, { name: v.trim() || c.name })} />
         <div className="grid grid-cols-2 gap-3">
           <Pick label="Shift" value={c.shiftTypeId} onChange={(v) => edit(i, { shiftTypeId: v })} options={p.shiftTypes.map((t) => [t.id, t.name])} />
           <LazyText label="Due" type="time" value={c.due} onSave={(v) => { if (v) edit(i, { due: v }); }} />
+          {lateDays(p).length > 0 && <LazyText label="Due on late days" type="time" value={c.dueLate ?? ''} onSave={(v) => edit(i, { dueLate: v || undefined })} hint="Blank uses the same time" />}
         </div>
-        <LazyText label="Items" rows={Math.max(3, c.items.length + 1)} value={c.items.map((x) => (x.critical ? '! ' : '') + x.label).join('\n')} onSave={(v) => edit(i, { items: readItems(c, v) })} />
+        <LazyText label="Items" rows={Math.max(3, c.items.length + 1)} value={c.items.map((x) => writeItem(x)).join('\n')} onSave={(v) => edit(i, { items: readItems(c, v) })} />
         <Confirm onConfirm={() => set({ checklists: p.checklists.filter((x) => x.id !== c.id) })}>Delete checklist</Confirm>
       </Box>)}
       <button className="btn btn-quiet" onClick={() => set({ checklists: [...p.checklists, { id: newId(), name: 'New checklist', shiftTypeId: p.shiftTypes[0]?.id ?? '', due: '12:00', items: [] }] })}>Add checklist</button>
@@ -101,6 +104,7 @@ function Metrics({ p, set }: { p: Profile; set: Update }) {
           <LazyText label="Target" inputMode="decimal" value={m.target?.toString() ?? ''} onSave={(v) => edit(i, { target: v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined })} />
           <Pick label="Better is" value={m.better ?? 'higher'} onChange={(v) => edit(i, { better: v as Metric['better'] })} options={[['higher', 'Higher'], ['lower', 'Lower']]} />
         </div>
+        {!m.calc && <Pick label="In a review" value={m.combine ?? (m.unit === '%' ? 'average' : 'sum')} onChange={(v) => edit(i, { combine: v as Metric['combine'] })} options={[['sum', 'Add up the shifts'], ['average', 'Average the shifts']]} />}
         <Confirm onConfirm={() => set({ metrics: p.metrics.filter((x) => x.id !== m.id && x.calc?.num !== m.id && x.calc?.den !== m.id) })}>Remove{p.metrics.some((x) => x.calc?.num === m.id || x.calc?.den === m.id) ? ', with anything calculated from it' : ''}</Confirm>
       </Box>)}
       <div className="flex flex-wrap gap-2">
@@ -150,11 +154,14 @@ export function Settings({ profile: p }: { profile: Profile }) {
         </Fold>
         <Fold title="Shifts">
           <LazyText label="Your day starts at" type="time" value={p.dayStartsAt} onSave={(v) => { if (v) set({ dayStartsAt: v }); }} hint="Work after midnight and before this time counts toward the night before." />
+          <div role="group" aria-label="Late days"><p className="mb-1.5 text-sm font-medium text-soft">Late days</p><div className="flex flex-wrap gap-2">{DAYS.map((d, i) => { const on = lateDays(p).includes(i); return <button key={d} type="button" aria-pressed={on} className={`chip ${on ? 'chip-on' : ''}`} onClick={() => set({ lateDays: on ? lateDays(p).filter((x) => x !== i) : [...lateDays(p), i] })}>{d}</button>; })}</div><p className="mt-1 text-xs text-mute">Days that run on later times, such as Friday and Saturday.</p></div>
+          <Pick label="Your week starts on" value={String(p.weekStartsOn ?? 1)} onChange={(v) => set({ weekStartsOn: Number(v) })} options={DAYS.map((d, i) => [String(i), d])} />
           {p.shiftTypes.map((t, i) => <Box key={t.id}>
             <LazyText label="Name" value={t.name} onSave={(v) => set({ shiftTypes: patchAt(p.shiftTypes, i, { name: v.trim() || t.name }) })} />
             <div className="grid grid-cols-2 gap-3">
               <LazyText label="Starts" type="time" value={t.start} onSave={(v) => { if (v) set({ shiftTypes: patchAt(p.shiftTypes, i, { start: v }) }); }} />
               <LazyText label="Ends" type="time" value={t.end} onSave={(v) => { if (v) set({ shiftTypes: patchAt(p.shiftTypes, i, { end: v }) }); }} />
+              {lateDays(p).length > 0 && <LazyText label="Ends on late days" type="time" value={t.endLate ?? ''} onSave={(v) => set({ shiftTypes: patchAt(p.shiftTypes, i, { endLate: v || undefined }) })} hint="Blank uses the same time" />}
             </div>
             {p.shiftTypes.length > 1 && <Confirm sure="Delete it and its checklists?" onConfirm={() => set({ shiftTypes: p.shiftTypes.filter((x) => x.id !== t.id), checklists: p.checklists.filter((c) => c.shiftTypeId !== t.id) })}>Delete shift</Confirm>}
           </Box>)}

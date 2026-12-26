@@ -13,10 +13,22 @@ export function coolState(c: CoolingLog, now: Date): CoolState {
   const midDue = new Date(start + COOL.midHours * HOUR);
   const endDue = new Date(start + COOL.endHours * HOUR);
   if (c.discardedAt) return { stage: 'discarded' };
-  if (!c.mid) return now > midDue ? { stage: 'failed', due: midDue, late: true } : { stage: 'mid', due: midDue };
-  if (c.mid.temp > COOL.midTemp || new Date(c.mid.at) > midDue) return { stage: 'failed' };
-  if (!c.end) return now > endDue ? { stage: 'failed', due: endDue, late: true } : { stage: 'end', due: endDue };
-  return c.end.temp > COOL.endTemp || new Date(c.end.at) > endDue ? { stage: 'failed' } : { stage: 'done' };
+  // An early check that is still warm is progress, not a failure.
+  const mid = c.mid && c.mid.temp <= COOL.midTemp ? c.mid : undefined;
+  const end = c.end && c.end.temp <= COOL.endTemp ? c.end : undefined;
+  if (!mid) return now > midDue ? { stage: 'failed', due: midDue, late: true } : { stage: 'mid', due: midDue };
+  if (new Date(mid.at) > midDue) return { stage: 'failed' };
+  if (!end) return now > endDue ? { stage: 'failed', due: endDue, late: true } : { stage: 'end', due: endDue };
+  return new Date(end.at) > endDue ? { stage: 'failed' } : { stage: 'done' };
+}
+
+/** What one new reading changes. Food can be checked as often as you like before each deadline. */
+export function coolReading(c: CoolingLog, temp: number, now: Date): Partial<CoolingLog> {
+  const reading = { at: now.toISOString(), temp };
+  const { stage } = coolState(c, now);
+  if (stage === 'mid' && temp <= COOL.midTemp) return temp <= COOL.endTemp ? { mid: reading, end: reading } : { mid: reading };
+  if (stage === 'end' && temp <= COOL.endTemp) return { end: reading };
+  return { interim: [...(c.interim ?? []), reading] };
 }
 
 const cell = (v: unknown) => {
@@ -36,8 +48,9 @@ export function safetyCsv(profile: Profile, temps: TempLog[], cooling: CoolingLo
       const s = coolState(c, new Date()).stage;
       return [
         [profile.name, 'cooling start', c.item, when(c.startedAt), '', '', s, c.note, c.by],
-        ...(c.mid ? [[profile.name, 'cooling 2 hour', c.item, when(c.mid.at), c.mid.temp, COOL.midTemp, s, '', c.by]] : []),
-        ...(c.end ? [[profile.name, 'cooling 6 hour', c.item, when(c.end.at), c.end.temp, COOL.endTemp, s, '', c.by]] : []),
+        ...(c.interim ?? []).map((r) => [profile.name, 'cooling check', c.item, when(r.at), r.temp, '', s, '', c.by]),
+        ...(c.mid ? [[profile.name, 'cooling to 70', c.item, when(c.mid.at), c.mid.temp, COOL.midTemp, s, '', c.by]] : []),
+        ...(c.end ? [[profile.name, 'cooling to 41', c.item, when(c.end.at), c.end.temp, COOL.endTemp, s, '', c.by]] : []),
         ...(c.discardedAt ? [[profile.name, 'cooling discarded', c.item, when(c.discardedAt), '', '', s, c.note, c.by]] : []),
       ];
     }),

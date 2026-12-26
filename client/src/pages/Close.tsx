@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import type { Profile, Shift } from '../types';
-import { showDay } from '../lib/dates';
-import { buildReport, metricValue, onTarget, reportText, showMetric } from '../lib/reports';
+import { showDay, showTime } from '../lib/dates';
+import { buildReport, metricValue, onTarget, openLines, reportText, showMetric } from '../lib/reports';
+import { shiftFacts } from '../lib/review';
 import { copyText, PREVIEW } from '../lib/share';
 import { useNow, useOpenShift, useShiftData } from '../lib/shift';
 import { getPhoto, update, useRows } from '../lib/store';
-import { Card, Chips, Empty, Field, LazyText, Page, PhotoView } from '../ui/kit';
+import { Card, Chips, Confirm, Empty, Field, LazyText, MicButton, Page, PhotoView } from '../ui/kit';
 
 function Report({ profile, shift }: { profile: Profile; shift: Shift }) {
   const now = useNow();
@@ -76,18 +77,38 @@ function Report({ profile, shift }: { profile: Profile; shift: Shift }) {
   </>);
 }
 
-export function Reports({ profile }: { profile: Profile }) {
-  const open = useOpenShift();
-  const shifts = useRows('shifts').sort((a, b) => b.openedAt.localeCompare(a.openedAt));
-  const [id, setId] = useState<string>();
-  const shift = shifts.find((s) => s.id === id) ?? open ?? shifts[0];
+function CloseCard({ profile, shift }: { profile: Profile; shift: Shift }) {
+  const now = useNow();
+  const lines = openLines(useShiftData(profile, shift), now);
+  const [note, setNote] = useState('');
+  const { safetyMisses } = shiftFacts(profile, shift);
   return (
-    <Page title="Reports">
-      {!shift && <Card><Empty>Reports fill in once you start a shift.</Empty></Card>}
-      {shift && <>
-        {shifts.length > 1 && <div className="no-print"><Field label="Shift">{(fid) => <select id={fid} className="input" value={shift.id} onChange={(e) => setId(e.target.value)}>{shifts.slice(0, 90).map((s) => <option key={s.id} value={s.id}>{showDay(s.date)}, {s.shiftName}{s.closedAt ? '' : ' (open)'}</option>)}</select>}</Field></div>}
-        <Report key={shift.id} profile={profile} shift={shift} />
-      </>}
+    <Card title="Hand off and close" className="no-print space-y-4">
+      {safetyMisses > 0 && <p role="alert" className="text-alert">{safetyMisses} safety check{safetyMisses > 1 ? 's' : ''} not done. Do {safetyMisses > 1 ? 'them' : 'it'} now, or the close will be flagged.</p>}
+      <ul className="list-disc space-y-1 pl-5 text-soft">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      {!lines.length && <p className="text-good">Nothing is open.</p>}
+      <Field label="Anything else the next shift should know?" hint="Three lines is plenty: what worked, what didn't, what to watch.">{(id) => <textarea id={id} rows={3} className="input" value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      <div className="flex gap-2">
+        <MicButton onText={(t) => setNote((n) => (n ? `${n}\n${t}` : t))} />
+        <Confirm className="btn btn-main flex-1" sure={safetyMisses ? 'Tap again to close with a safety miss' : 'Tap again to close the shift'} onConfirm={() => {
+          const at = new Date().toISOString();
+          void update('shifts', shift.id, () => ({ closedAt: at, handoff: { note: note.trim(), lines, by: profile.me, at } }));
+        }}>Close shift</Confirm>
+      </div>
+    </Card>
+  );
+}
+
+export function Close({ profile }: { profile: Profile }) {
+  const { id } = useParams();
+  const open = useOpenShift();
+  const shifts = [...useRows('shifts')].sort((a, b) => b.openedAt.localeCompare(a.openedAt));
+  const shift = id ? shifts.find((s) => s.id === id) : open ?? shifts[0];
+  if (!shift) return <Page title="Close"><Card><Empty>Start a shift on Now, and its numbers and reports build up here.</Empty></Card></Page>;
+  return (
+    <Page title={shift.closedAt ? 'Closed shift' : 'Close'} sub={`${shift.eventName ? `${shift.eventName} · ` : ''}${shift.shiftName}, ${showDay(shift.date)}${shift.closedAt ? ` · closed ${showTime(shift.closedAt)}` : ''}`}>
+      <Report key={shift.id} profile={profile} shift={shift} />
+      {!shift.closedAt && <CloseCard key={`c${shift.id}`} profile={profile} shift={shift} />}
     </Page>
   );
 }

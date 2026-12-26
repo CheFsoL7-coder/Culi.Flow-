@@ -1,17 +1,17 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, MemoryRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ClipboardCheck, FileText, Home, Menu, NotebookPen, Soup } from 'lucide-react';
+import { ClipboardCheck, ChartColumn, Clock, Menu, NotebookPen } from 'lucide-react';
 import type { Profile } from './types';
 import { useProfile } from './lib/store';
 import { PREVIEW } from './lib/share';
 import { Welcome } from './pages/Welcome';
-import { Today } from './pages/Today';
+import { Now } from './pages/Now';
 import { EntryForm, Log } from './pages/Log';
 import { Checks } from './pages/Checks';
 import { Safety } from './pages/Safety';
 import { Prep } from './pages/Prep';
-import { Handoff } from './pages/Handoff';
-import { Reports } from './pages/Reports';
+import { Close } from './pages/Close';
+import { Review } from './pages/Review';
 import { Plates } from './pages/Plates';
 import { CycleMenuPage, Events, TestMeals } from './pages/Addons';
 import { Settings } from './pages/Settings';
@@ -28,7 +28,7 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-const NAV: [string, string, typeof Home][] = [['/', 'Today', Home], ['/log', 'Log', NotebookPen], ['/checks', 'Checks', ClipboardCheck], ['/prep', 'Prep', Soup], ['/reports', 'Reports', FileText], ['/more', 'More', Menu]];
+const NAV: [string, string, typeof Menu][] = [['/', 'Now', Clock], ['/log', 'Log', NotebookPen], ['/close', 'Close', ClipboardCheck], ['/review', 'Review', ChartColumn], ['/more', 'Menu', Menu]];
 
 function Shell({ profile }: { profile: Profile }) {
   const { pathname, hash } = useLocation();
@@ -48,15 +48,16 @@ function Shell({ profile }: { profile: Profile }) {
         {PREVIEW && <p className="bg-raise px-4 py-2 text-center text-sm text-soft">Preview only. Use made-up data: nothing here can be backed up.</p>}
         <Guard key={pathname}>
           <Routes>
-            <Route path="/" element={<Today profile={profile} />} />
+            <Route path="/" element={<Now profile={profile} />} />
             <Route path="/log" element={<Log />} />
-            <Route path="/log/new/:kind?" element={<EntryForm key={pathname} profile={profile} />} />
+            <Route path="/log/new/:group?" element={<EntryForm key={pathname} profile={profile} />} />
             <Route path="/log/edit/:id" element={<EntryForm key={pathname} profile={profile} />} />
             <Route path="/checks" element={<Checks profile={profile} />} />
             <Route path="/safety" element={<Safety profile={profile} />} />
             <Route path="/prep" element={<Prep profile={profile} />} />
-            <Route path="/handoff" element={<Handoff profile={profile} />} />
-            <Route path="/reports" element={<Reports profile={profile} />} />
+            <Route path="/close" element={<Close profile={profile} />} />
+            <Route path="/shift/:id" element={<Close profile={profile} />} />
+            <Route path="/review" element={<Review profile={profile} />} />
             <Route path="/plates" element={<Plates profile={profile} />} />
             <Route path="/menu" element={<CycleMenuPage profile={profile} />} />
             <Route path="/test-meals" element={<TestMeals profile={profile} />} />
@@ -64,7 +65,7 @@ function Shell({ profile }: { profile: Profile }) {
             <Route path="/more" element={<More profile={profile} />} />
             <Route path="/history" element={<History />} />
             <Route path="/settings" element={<Settings profile={profile} />} />
-            <Route path="*" element={<Today profile={profile} />} />
+            <Route path="*" element={<Now profile={profile} />} />
           </Routes>
         </Guard>
       </main>

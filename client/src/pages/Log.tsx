@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Entry, EntryKind, Profile } from '../types';
 import { showTime } from '../lib/dates';
-import { KINDS, KIND_ORDER, opts } from '../lib/kinds';
+import { GROUPS, KINDS, KIND_ORDER, opts } from '../lib/kinds';
 import { parseLine } from '../lib/parser';
 import { entryLine } from '../lib/reports';
 import { newId, remove, save, useRows } from '../lib/store';
@@ -10,22 +10,24 @@ import { useOpenShift } from '../lib/shift';
 import { Card, Chips, Confirm, Empty, MicButton, Page, PhotoButton, PhotoView, Text } from '../ui/kit';
 
 export function NeedShift() {
-  return <Card><p>Start a shift first, so this lands in the right report.</p><Link to="/" className="btn btn-main mt-3">Go to Today</Link></Card>;
+  return <Card><p>Start a shift first, so this lands in the right report.</p><Link to="/" className="btn btn-main mt-3">Go to Now</Link></Card>;
 }
 
 const blank = (kind?: EntryKind): Partial<Entry> & { photoIds: string[] } => ({ kind, photoIds: [] });
 
 export function EntryForm({ profile }: { profile: Profile }) {
-  const { kind, id } = useParams();
+  const { group, id } = useParams();
   const old = useRows('entries').find((e) => e.id === id);
   const past = useRows('entries');
   const shift = useOpenShift();
   const go = useNavigate();
   const [line, setLine] = useState('');
-  const [e, setE] = useState<Partial<Entry> & { photoIds: string[] }>(() => old ?? blank(KIND_ORDER.find((k) => k === kind)));
+  const [e, setE] = useState<Partial<Entry> & { photoIds: string[] }>(() => old ?? blank(GROUPS.find((g) => g.id === group)?.kinds[0]));
   const [error, setError] = useState('');
+  const [follow, setFollow] = useState(() => !!(old?.owner || old?.by));
   const set = (patch: Partial<Entry>) => setE((x) => ({ ...x, ...patch }));
   const def = e.kind && KINDS[e.kind];
+  const kinds = GROUPS.find((g) => e.kind && g.kinds.includes(e.kind))?.kinds ?? KIND_ORDER;
 
   const read = (text: string) => {
     setLine(text);
@@ -44,7 +46,8 @@ export function EntryForm({ profile }: { profile: Profile }) {
         await save('entries', {
           id: old?.id ?? newId(), profileId: profile.id, shiftId: old?.shiftId ?? shift!.id, kind: e.kind, at: old?.at ?? new Date().toISOString(),
           item: e.item.trim(), qty: keep('qty'), station: keep('station'), venue: keep('venue'), person: keep('person'), cause: keep('cause'), action: keep('action'),
-          photoIds: e.photoIds, open: old && old.kind === e.kind ? old.open : def.opens, resolvedAt: old?.resolvedAt,
+          photoIds: e.photoIds, owner: follow ? e.owner?.trim() || undefined : undefined, by: follow ? e.by || undefined : undefined,
+          open: def.opens || (follow && !!(e.owner?.trim() || e.by)), resolvedAt: old?.resolvedAt,
         });
         go('/log');
       }}>
@@ -55,7 +58,7 @@ export function EntryForm({ profile }: { profile: Profile }) {
           </div>
         </Card>}
         <Card className="space-y-4">
-          <Chips label="Kind" options={KIND_ORDER.map((k) => ({ value: k, label: KINDS[k].label }))} value={e.kind} onChange={(k) => set({ kind: k })} />
+          {kinds.length > 1 && <Chips label="Kind" options={kinds.map((k) => ({ value: k, label: KINDS[k].label }))} value={e.kind} onChange={(k) => set({ kind: k ?? e.kind })} />}
           {def?.fields.map((f) => {
             const label = def.labels[f] ?? { item: 'What', qty: 'How much', station: 'Station', venue: 'Venue', person: 'Who (initials)', cause: 'Why', action: 'Action' }[f];
             if (f === 'station') return !!profile.stations.length && <Chips key={f} label={label} options={opts(profile.stations)} value={e.station} onChange={(v) => set({ station: v })} clearable />;
@@ -68,6 +71,13 @@ export function EntryForm({ profile }: { profile: Profile }) {
               </div>
             );
           })}
+          {def?.fields.includes('action') && (follow
+            ? <div className="space-y-3 rounded-lg border border-line p-3">
+              <p className="text-sm text-soft">Follow-up. It stays on Now until someone marks it done.</p>
+              <div className="grid grid-cols-2 gap-3"><Text label="Who has it" value={e.owner ?? ''} onChange={(v) => set({ owner: v })} /><Text label="By when" type="date" value={e.by ?? ''} onChange={(v) => set({ by: v })} /></div>
+              <button type="button" className="btn btn-quiet" onClick={() => setFollow(false)}>No follow-up needed</button>
+            </div>
+            : <button type="button" className="btn btn-quiet" onClick={() => setFollow(true)}>Add a follow-up</button>)}
           {def && <div className="flex flex-wrap items-center gap-3">
             {e.photoIds.map((p) => <PhotoView key={p} id={p} alt={e.item || def.label} onRemove={() => set({ photoIds: e.photoIds.filter((x) => x !== p) })} />)}
             <PhotoButton profileId={profile.id} onAdd={(p) => setE((x) => ({ ...x, photoIds: [...x.photoIds, p] }))} />
@@ -105,13 +115,16 @@ export function Log() {
   const older = all.filter((e) => e.open && !e.resolvedAt && e.shiftId !== shift?.id);
   const used = KIND_ORDER.filter((k) => mine.some((e) => e.kind === k));
   return (
-    <Page title="Shift log" action={shift && <Link to="/log/new" className="btn btn-main">Log</Link>}>
+    <Page title="Log">
       {!shift && <NeedShift />}
-      {older.length > 0 && <Card title="Open from earlier shifts"><ul>{older.map((e) => <Row key={e.id} e={e} />)}</ul></Card>}
+      {shift && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{GROUPS.map((g, i) => (
+        <Link key={g.id} to={`/log/new/${g.id}`} className={`flex min-h-[88px] flex-col justify-center rounded-xl bg-tape px-4 text-ground ${i === 0 ? 'col-span-2 sm:col-span-1' : ''}`}><span className="text-lg font-bold">{g.label}</span><span className="text-sm">{g.hint}</span></Link>
+      ))}</div>}
+      {older.length > 0 && <Card title="Still open from earlier"><ul>{older.map((e) => <Row key={e.id} e={e} />)}</ul></Card>}
       {shift && <Card>
         {used.length > 1 && <div className="mb-4"><Chips label="Show" clearable value={filter} onChange={setFilter} options={used.map((k) => ({ value: k, label: KINDS[k].label }))} /></div>}
         <ul>{mine.filter((e) => !filter || e.kind === filter).map((e) => <Row key={e.id} e={e} />)}</ul>
-        {!mine.length && <Empty>Nothing logged yet. Tap Log when something happens.</Empty>}
+        {!mine.length && <Empty>Nothing logged yet.</Empty>}
       </Card>}
     </Page>
   );
